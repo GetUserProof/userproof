@@ -30077,6 +30077,29 @@ async function getActiveSite() {
   if (sites.length === 1) return sites[0];
   return null;
 }
+function normDomain(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  try {
+    if (/^https?:\/\//i.test(s)) return new URL(s).hostname.replace(/^www\./i, "").toLowerCase();
+  } catch {
+  }
+  return s.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/[/?#:].*$/, "").toLowerCase() || null;
+}
+async function resolveSite({ site_id, domain: domain2, url: url2 } = {}) {
+  const d = normDomain(domain2) || normDomain(url2);
+  if (site_id || d) {
+    const { data: all } = await api("/v2/sites");
+    const sites = all.sites || [];
+    const hit = sites.find((s) => s.id === site_id || d && s.domain === d);
+    if (hit) return { site: hit };
+    return { error: `That site (${d || site_id}) isn't on this account. Available: ${sites.map((s) => s.domain).join(", ") || "none"}.` };
+  }
+  const site = await getActiveSite();
+  if (!site) return { error: SELECT_PROMPT };
+  return { site };
+}
 var text = (t, structured) => ({ content: [{ type: "text", text: t }], ...structured ? { structuredContent: structured } : {} });
 tool(
   "list_sites",
@@ -30122,14 +30145,8 @@ tool(
     site_id: external_exports3.string().optional().describe("Read this site id instead of the active one (from list_sites)")
   },
   async ({ domain: domain2, site_id }) => {
-    let site;
-    if (domain2 || site_id) {
-      const { data: all } = await api("/v2/sites");
-      const d = domain2 && domain2.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "").toLowerCase();
-      site = (all.sites || []).find((s) => s.id === site_id || d && s.domain === d);
-      if (!site) return text(`That site isn't on this account. Available: ${(all.sites || []).map((s) => s.domain).join(", ") || "none"}.`);
-    } else site = await getActiveSite();
-    if (!site) return text(SELECT_PROMPT);
+    const { site, error: error48 } = await resolveSite({ domain: domain2, site_id });
+    if (error48) return text(error48);
     const { data } = await api(`/v2/top-fix?site_id=${encodeURIComponent(site.id)}`);
     const t = `${data.text}${data.notice ? `
 
@@ -30286,10 +30303,14 @@ ${(data.hints || []).map((h) => `- ${h}`).join("\n")}`, data);
 tool(
   "scan_site",
   "Pre-traffic scan of the live site (read-only: no form posts): clicks what looks clickable, checks links and errors, and returns the one worst defect it can reproduce 3 of 3 times. Results are labelled as a scan, not visitor behaviour. Takes 1-3 minutes. Free, 10 a day per site.",
-  { url: external_exports3.string().optional().describe("Page to start from; defaults to the site's home page") },
-  async ({ url: url2 }) => {
-    const site = await getActiveSite();
-    if (!site) return text(SELECT_PROMPT);
+  {
+    url: external_exports3.string().optional().describe("Page to start from; defaults to the site's home page"),
+    domain: external_exports3.string().optional().describe("Optional domain on this account when no active site is selected"),
+    site_id: external_exports3.string().optional().describe("Optional site_id from list_sites")
+  },
+  async ({ url: url2, domain: domain2, site_id }) => {
+    const { site, error: error48 } = await resolveSite({ site_id, domain: domain2, url: url2 });
+    if (error48) return text(error48);
     const { data: started } = await api("/v2/scan", { method: "POST", body: JSON.stringify({ site_id: site.id, url: url2 }) });
     let data = started;
     for (let i = 0; i < 6 && data.status === "running"; i++) ({ data } = await api(`/v2/scan?scan_id=${started.scan_id}&wait=60`));
@@ -30299,10 +30320,14 @@ tool(
 tool(
   "check_coverage",
   "Which pages of this site are missing the UserProof snippet, from the sitemap. Free.",
-  { fresh: external_exports3.boolean().optional().describe("Re-run now instead of reusing a check under 6 hours old") },
-  async ({ fresh }) => {
-    const site = await getActiveSite();
-    if (!site) return text(SELECT_PROMPT);
+  {
+    fresh: external_exports3.boolean().optional().describe("Re-run now instead of reusing a check under 6 hours old"),
+    domain: external_exports3.string().optional().describe("Optional domain on this account"),
+    site_id: external_exports3.string().optional().describe("Optional site_id from list_sites")
+  },
+  async ({ fresh, domain: domain2, site_id }) => {
+    const { site, error: error48 } = await resolveSite({ site_id, domain: domain2 });
+    if (error48) return text(error48);
     const { data } = await api(`/v2/coverage?site_id=${encodeURIComponent(site.id)}${fresh ? "&fresh=1" : ""}`);
     return text(data.text || data.error || JSON.stringify(data), data);
   }
