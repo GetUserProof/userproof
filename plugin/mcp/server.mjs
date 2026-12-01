@@ -29957,7 +29957,7 @@ var readFile = (p) => {
 };
 var KEY_FILE = join(homedir(), ".config", "userproof", "key");
 var LEGACY_FILE = join(homedir(), ".config", "whyusersleave", "key");
-var CLIENT_VERSION = "3.12.4";
+var CLIENT_VERSION = "3.12.5";
 var maskKey = (k) => `${k.slice(0, 10)}\u2026`;
 var describeKey = (c) => `${c.source} (${maskKey(c.key)})`;
 function keyCandidates(env = process.env) {
@@ -30271,6 +30271,23 @@ tool(
       body: JSON.stringify({ finding_id, agency_name })
     });
     return text(data.text || data.error || JSON.stringify(data), data);
+  }
+);
+tool(
+  "check_deploy",
+  "Did your latest frontend deploy lift or drop conversions? Compares pre-deploy vs post-deploy goal conversion, next-step progression, and newly introduced click JS errors on the routes touched by your git push. Deploys record automatically when you git push frontend files in Claude Code. Full scorecards unlock on Pro ($29/mo), Scale ($99/mo), and Agency ($199/mo).",
+  {
+    commit_sha: external_exports3.string().optional().describe("Optional commit SHA prefix; defaults to the latest tracked frontend deploy"),
+    site_id: external_exports3.string().optional().describe("Optional site_id from list_sites"),
+    domain: external_exports3.string().optional().describe("Optional domain on this account")
+  },
+  async ({ commit_sha, site_id, domain: domain2 }) => {
+    const { site, error: error48 } = await resolveSite({ site_id, domain: domain2 });
+    if (error48) return text(error48);
+    const q = new URLSearchParams({ site_id: site.id });
+    if (commit_sha) q.set("commit_sha", commit_sha);
+    const { data } = await api(`/v2/check-deploy?${q.toString()}`);
+    return text(data.text || JSON.stringify(data), data);
   }
 );
 tool(

@@ -14,11 +14,21 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|MultiEdit|Write",
+        "matcher": "Read|Edit|MultiEdit|Write",
         "hooks": [
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/userproof-fixwatch.mjs\"",
+            "timeout": 6
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/userproof-deploywatch.mjs\"",
             "timeout": 6
           }
         ]

@@ -8,6 +8,7 @@ mkdir -p "$P/mcp" "$P/bin" "$P/skills/setup" "$P/skills/review" "$P/skills/go"
 cp "$ROOT/claude-plugin/bin/wul-locate.mjs" "$P/bin/userproof-locate.mjs"
 cp "$ROOT/claude-plugin/bin/userproof-brief.mjs" "$P/bin/userproof-brief.mjs"
 cp "$ROOT/claude-plugin/bin/userproof-fixwatch.mjs" "$P/bin/userproof-fixwatch.mjs"
+cp "$ROOT/claude-plugin/bin/userproof-deploywatch.mjs" "$P/bin/userproof-deploywatch.mjs"
 # the one key resolver (source: mcp-server/keys.mjs), next to the hook in both places
 cp "$ROOT/mcp-server/keys.mjs" "$ROOT/claude-plugin/bin/userproof-keys.mjs"
 cp "$ROOT/mcp-server/keys.mjs" "$P/bin/userproof-keys.mjs"
