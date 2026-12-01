@@ -29957,6 +29957,7 @@ var readFile = (p) => {
 };
 var KEY_FILE = join(homedir(), ".config", "userproof", "key");
 var LEGACY_FILE = join(homedir(), ".config", "whyusersleave", "key");
+var CLIENT_VERSION = "3.12.4";
 var maskKey = (k) => `${k.slice(0, 10)}\u2026`;
 var describeKey = (c) => `${c.source} (${maskKey(c.key)})`;
 function keyCandidates(env = process.env) {
@@ -29989,13 +29990,24 @@ function rejectedMessage(rejected, worked) {
 }
 var preferred = null;
 async function fetchWithKey(url2, init = {}) {
+  const { clientSurface, ...fetchInit } = init;
+  const surface = clientSurface || process.env.USERPROOF_SURFACE || "mcp";
+  const clientTag = `${surface}/${CLIENT_VERSION}`;
   let cands = keyCandidates();
   if (preferred) cands = [...cands.filter((c) => c.key === preferred), ...cands.filter((c) => c.key !== preferred)];
   const rejected = [];
   let res = null, used = null;
   for (const c of cands) {
     used = c;
-    res = await fetch(url2, { ...init, headers: { ...init.headers, Authorization: `Bearer ${c.key}` } });
+    res = await fetch(url2, {
+      ...fetchInit,
+      headers: {
+        "User-Agent": `userproof-${clientTag}`,
+        "X-UserProof-Client": clientTag,
+        ...fetchInit.headers,
+        Authorization: `Bearer ${c.key}`
+      }
+    });
     if (res.status !== 401) {
       preferred = c.key;
       return { res, used, rejected };
@@ -30006,7 +30018,7 @@ async function fetchWithKey(url2, init = {}) {
 }
 
 // index.js
-var VERSION = "3.12.2";
+var VERSION = CLIENT_VERSION;
 var API_BASE = (process.env.USERPROOF_API_URL || process.env.WUL_API_V2 || process.env.WUL_API_URL || "https://api.getuserproof.com").replace(/\/+$/, "");
 var SETUP = "run setup (/userproof:setup in Claude Code; in Codex, Cursor or another agent, follow https://getuserproof.com/setup.md)";
 var NO_KEY_MESSAGE = `UserProof isn't connected yet: no API key found. To create an account and key in about a minute, ${SETUP}. If you just ran setup, restart your agent (or reconnect its MCP servers) so the tools pick up the key. https://getuserproof.com`;
@@ -30139,7 +30151,7 @@ Call select_site with a site_id or domain to choose one.`, { sites });
 );
 tool(
   "get_top_fix",
-  "The single highest-impact fix on this site, with the sessions that prove it and the dollar math when a conversion event is set. Free shows the proven leak headline and affected visitor count (1 site, 1,000 lifetime starter visits, 7-day retention); Pro ($29/mo), Scale ($99/mo), and Agency ($199/mo) unlock the exact DOM selector, file:line code locator, proof session traces, 90-day retention, and statistical fix verdicts. If the result has a notice or upgrade link, show the upgrade link on its own line. When no finding passes the evidence bar the result ends with a funnel read (present as a lead, not proof).",
+  "The single highest-impact fix on this site, with the sessions that prove it and the dollar math when a conversion event is set. Free shows the proven leak headline and affected visitor count (1 site, 1,000 lifetime starter visits, 30-day starter retention); Pro ($29/mo), Scale ($99/mo), and Agency ($199/mo) unlock the exact DOM selector, file:line code locator, proof session traces, 90-day retention, and statistical fix verdicts. If the result has a notice or upgrade link, show the upgrade link on its own line. When no finding passes the evidence bar the result ends with a funnel read (present as a lead and concrete hypothesis to test, not proof).",
   {
     domain: external_exports3.string().optional().describe("Read this site instead of the active one, e.g. example.com"),
     site_id: external_exports3.string().optional().describe("Read this site id instead of the active one (from list_sites)")

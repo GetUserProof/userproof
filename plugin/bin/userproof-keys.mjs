@@ -12,6 +12,7 @@ import { join } from "node:path";
 const readFile = (p) => { try { return readFileSync(p, "utf8").trim(); } catch { return ""; } };
 const KEY_FILE = join(homedir(), ".config", "userproof", "key");
 const LEGACY_FILE = join(homedir(), ".config", "whyusersleave", "key");
+export const CLIENT_VERSION = "3.12.4";
 
 export const maskKey = (k) => `${k.slice(0, 10)}…`;
 export const describeKey = (c) => `${c.source} (${maskKey(c.key)})`;
@@ -56,13 +57,24 @@ export function rejectedMessage(rejected, worked) {
 // `used` is the candidate whose response is res; a working key is remembered for the process.
 let preferred = null;
 export async function fetchWithKey(url, init = {}) {
+  const { clientSurface, ...fetchInit } = init;
+  const surface = clientSurface || process.env.USERPROOF_SURFACE || "mcp";
+  const clientTag = `${surface}/${CLIENT_VERSION}`;
   let cands = keyCandidates();
   if (preferred) cands = [...cands.filter((c) => c.key === preferred), ...cands.filter((c) => c.key !== preferred)];
   const rejected = [];
   let res = null, used = null;
   for (const c of cands) {
     used = c;
-    res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${c.key}` } });
+    res = await fetch(url, {
+      ...fetchInit,
+      headers: {
+        "User-Agent": `userproof-${clientTag}`,
+        "X-UserProof-Client": clientTag,
+        ...fetchInit.headers,
+        Authorization: `Bearer ${c.key}`,
+      },
+    });
     if (res.status !== 401) { preferred = c.key; return { res, used, rejected }; }
     rejected.push(c);
   }

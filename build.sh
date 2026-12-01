@@ -15,6 +15,21 @@ mkdir -p "$P/hooks" && cp "$ROOT/claude-plugin/hooks/hooks.json" "$P/hooks/hooks
 cp "$ROOT/claude-plugin/skills/setup/SKILL.md" "$P/skills/setup/SKILL.md"
 cp "$ROOT/claude-plugin/skills/review/SKILL.md" "$P/skills/review/SKILL.md"
 cp "$ROOT/claude-plugin/skills/go/SKILL.md" "$P/skills/go/SKILL.md"
+cp "$ROOT/claude-plugin/.claude-plugin/plugin.json" "$P/.claude-plugin/plugin.json"
+node -e '
+const fs = require("fs");
+const root = process.argv[1];
+const v = JSON.parse(fs.readFileSync(root + "/claude-plugin/.claude-plugin/plugin.json", "utf8")).version;
+const checks = [
+  ["mcp-server/package.json", JSON.parse(fs.readFileSync(root + "/mcp-server/package.json", "utf8")).version],
+  ["plugin-dist/package.json", JSON.parse(fs.readFileSync(root + "/plugin-dist/package.json", "utf8")).version],
+  ["marketplace.json", JSON.parse(fs.readFileSync(root + "/plugin-dist/.claude-plugin/marketplace.json", "utf8")).plugins[0].version],
+  ["mcp-server/keys.mjs", (fs.readFileSync(root + "/mcp-server/keys.mjs", "utf8").match(/CLIENT_VERSION = "([^"]+)"/) || [])[1]],
+];
+for (const [name, got] of checks) {
+  if (got !== v) { console.error(`version mismatch: ${name} has ${got}, expected ${v}`); process.exit(1); }
+}
+' "$ROOT"
 (cd "$ROOT/mcp-server" && [ -d node_modules ] || npm ci --silent)
 cd "$ROOT/mcp-server"
 ESBUILD="${ESBUILD_BIN:-}"

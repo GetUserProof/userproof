@@ -30,6 +30,7 @@ if (!touched.includes(text.toLowerCase())) process.exit(0);
 
 try {
   const { res } = await fetchWithKey(`${API}/v2/fix-applied`, {
+    clientSurface: "fixwatch",
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ finding_id: p.finding_id, note: `auto: ${file.split("/").slice(-2).join("/")} edited in Claude Code` }),

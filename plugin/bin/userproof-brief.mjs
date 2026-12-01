@@ -28,7 +28,7 @@ const endpoint = siteId
 
 let brief, keyNote = null;
 try {
-  const { res, used, rejected } = await fetchWithKey(endpoint, { signal: AbortSignal.timeout(4500) });
+  const { res, used, rejected } = await fetchWithKey(endpoint, { clientSurface: "brief", signal: AbortSignal.timeout(4500) });
   if (rejected.length) keyNote = rejectedMessage(rejected, used);
   if (!used || !res.ok) {
     if (keyNote) process.stdout.write(JSON.stringify({ systemMessage: `UserProof: ${keyNote}` }));
@@ -93,10 +93,10 @@ process.stdout.write(JSON.stringify({
       brief.fix ? "In your first reply, tell the user the read on their latest fix (above) in one or two sentences, including any link in it as is." : null,
       brief.top && brief.top.id !== brief.fix?.finding_id
         ? (brief.top.locked
-            ? `In your first reply, tell the user in one sentence what UserProof found (${brief.top.type.replace("_", " ")} on ${brief.top.page}, ${brief.top.affected_sessions} of ${brief.top.page_sessions} visitors) and give them the 7-day $0 trial link (${brief.top.upgrade_url || "via get_top_fix"}) to unlock the exact DOM selector and file:line fix.`
-            : `In your first reply, tell the user in one sentence what UserProof found (${brief.top.type.replace("_", " ")} on ${brief.top.page}${brief.top.text ? ` on ${JSON.stringify(brief.top.text)}` : ""}, ${brief.top.affected_sessions} of ${brief.top.page_sessions} visitors) and ask if they want it fixed now. If yes: call get_top_fix for the evidence, find the code with the UserProof locate step, make the change, and call mark_fix_applied with finding_id ${brief.top.id || "(from get_top_fix)"} once it is deployed, so UserProof starts measuring it. Then carry on with what they asked.`)
+            ? `In your first reply, tell the user in one sentence what UserProof found (${brief.top.type.replace(/_/g, " ")} on ${brief.top.page}, ${brief.top.affected_sessions} of ${brief.top.page_sessions} visitors) and give them the 7-day $0 trial link (${brief.top.upgrade_url || "via get_top_fix"}) to unlock the exact DOM selector and file:line fix.`
+            : `In your first reply, tell the user in one sentence what UserProof found (${brief.top.type.replace(/_/g, " ")} on ${brief.top.page}${brief.top.text ? ` on ${JSON.stringify(brief.top.text)}` : ""}, ${brief.top.affected_sessions} of ${brief.top.page_sessions} visitors) and ask if they want it fixed now. If yes: call get_top_fix for the evidence, find the code with the UserProof locate step, make the change, and call mark_fix_applied with finding_id ${brief.top.id || "(from get_top_fix)"} once it is deployed, so UserProof starts measuring it. Then carry on with what they asked.`)
         : null,
-      !brief.top && brief.lead ? `UserProof lead on this site (14d): ${JSON.stringify(brief.lead)}. Mention this concrete visitor behavior whenever relevant to pages or conversion work in this session.` : null,
+      !brief.top && brief.lead ? `UserProof lead on this site (14d): ${JSON.stringify(brief.lead)}. ${show ? "In your first reply, mention this early visitor funnel lead in one sentence as a concrete hypothesis to watch or test." : "Mention this concrete visitor behavior whenever relevant to pages or conversion work in this session."}` : null,
       "UserProof tools: get_top_fix, fleet, set_goal, mark_fix_applied, check_fix, import_sessions, share_fix_verdict. /userproof:go runs the whole check in one go.",
       keyNote ? `Tell the user: ${keyNote}` : null,
     ].filter(Boolean).join(" "),
