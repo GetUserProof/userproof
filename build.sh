@@ -17,6 +17,7 @@ cp "$ROOT/claude-plugin/skills/setup/SKILL.md" "$P/skills/setup/SKILL.md"
 cp "$ROOT/claude-plugin/skills/review/SKILL.md" "$P/skills/review/SKILL.md"
 cp "$ROOT/claude-plugin/skills/go/SKILL.md" "$P/skills/go/SKILL.md"
 cp "$ROOT/claude-plugin/.claude-plugin/plugin.json" "$P/.claude-plugin/plugin.json"
+cp "$ROOT/mcp-server/server.json" "$HERE/server.json"
 node -e '
 const fs = require("fs");
 const root = process.argv[1];

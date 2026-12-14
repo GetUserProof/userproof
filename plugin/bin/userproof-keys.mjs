@@ -12,7 +12,40 @@ import { join } from "node:path";
 const readFile = (p) => { try { return readFileSync(p, "utf8").trim(); } catch { return ""; } };
 const KEY_FILE = join(homedir(), ".config", "userproof", "key");
 const LEGACY_FILE = join(homedir(), ".config", "whyusersleave", "key");
-export const CLIENT_VERSION = "3.12.5";
+export const CLIENT_VERSION = "3.13.0";
+
+function guessMcpHost(env = process.env) {
+  if (env.USERPROOF_MCP_HOST) return String(env.USERPROOF_MCP_HOST).slice(0, 80);
+  if (env.CLAUDE_PLUGIN_ROOT || env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return "claude-code";
+  if (env.CURSOR_TRACE_ID || env.CURSOR_SESSION_ID) return "cursor";
+  if (env.CODEX_SANDBOX || env.CODEX_MANAGED_BY_NPM) return "codex";
+  if (env.ANTIGRAVITY_CLI || env.GEMINI_CLI) return "gemini";
+  return "mcp-stdio";
+}
+
+let mcpMeta = {
+  host: guessMcpHost(),
+  channel: process.env.CLAUDE_PLUGIN_ROOT ? "claude-plugin" : "npm-npx",
+  os: `${process.platform}-${process.arch}`,
+};
+
+export function setMcpClientMeta(next = {}) {
+  if (next.host) mcpMeta.host = String(next.host).trim().slice(0, 80);
+  if (next.channel) mcpMeta.channel = String(next.channel).trim().slice(0, 40);
+  if (next.os) mcpMeta.os = String(next.os).trim().slice(0, 40);
+}
+
+export function mcpAttributionHeaders(surface) {
+  const s = surface || process.env.USERPROOF_SURFACE || "mcp";
+  const clientTag = `${s}/${CLIENT_VERSION}`;
+  return {
+    "User-Agent": `userproof-${clientTag}`,
+    "X-UserProof-Client": clientTag,
+    "X-UserProof-MCP-Host": mcpMeta.host,
+    "X-UserProof-Channel": mcpMeta.channel,
+    "X-UserProof-OS": mcpMeta.os,
+  };
+}
 
 export const maskKey = (k) => `${k.slice(0, 10)}…`;
 export const describeKey = (c) => `${c.source} (${maskKey(c.key)})`;
@@ -58,8 +91,7 @@ export function rejectedMessage(rejected, worked) {
 let preferred = null;
 export async function fetchWithKey(url, init = {}) {
   const { clientSurface, ...fetchInit } = init;
-  const surface = clientSurface || process.env.USERPROOF_SURFACE || "mcp";
-  const clientTag = `${surface}/${CLIENT_VERSION}`;
+  const attrHeaders = mcpAttributionHeaders(clientSurface);
   let cands = keyCandidates();
   if (preferred) cands = [...cands.filter((c) => c.key === preferred), ...cands.filter((c) => c.key !== preferred)];
   const rejected = [];
@@ -69,8 +101,7 @@ export async function fetchWithKey(url, init = {}) {
     res = await fetch(url, {
       ...fetchInit,
       headers: {
-        "User-Agent": `userproof-${clientTag}`,
-        "X-UserProof-Client": clientTag,
+        ...attrHeaders,
         ...fetchInit.headers,
         Authorization: `Bearer ${c.key}`,
       },

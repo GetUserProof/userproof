@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.GetUserProof/userproof",
+  "description": "The top conversion fix from real visitor sessions, with file and line, checked after you ship.",
+  "status": "active",
+  "websiteUrl": "https://getuserproof.com",
+  "repository": {
+    "url": "https://github.com/GetUserProof/userproof",
+    "source": "github"
+  },
+  "version": "3.13.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "userproof",
+      "version": "3.13.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "USERPROOF_API_KEY",
+          "description": "UserProof API key. Run /userproof:setup in Claude Code to create one, or leave unset: the server also reads ~/.config/userproof/key.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

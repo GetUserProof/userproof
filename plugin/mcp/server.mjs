@@ -29957,7 +29957,36 @@ var readFile = (p) => {
 };
 var KEY_FILE = join(homedir(), ".config", "userproof", "key");
 var LEGACY_FILE = join(homedir(), ".config", "whyusersleave", "key");
-var CLIENT_VERSION = "3.12.5";
+var CLIENT_VERSION = "3.13.0";
+function guessMcpHost(env = process.env) {
+  if (env.USERPROOF_MCP_HOST) return String(env.USERPROOF_MCP_HOST).slice(0, 80);
+  if (env.CLAUDE_PLUGIN_ROOT || env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return "claude-code";
+  if (env.CURSOR_TRACE_ID || env.CURSOR_SESSION_ID) return "cursor";
+  if (env.CODEX_SANDBOX || env.CODEX_MANAGED_BY_NPM) return "codex";
+  if (env.ANTIGRAVITY_CLI || env.GEMINI_CLI) return "gemini";
+  return "mcp-stdio";
+}
+var mcpMeta = {
+  host: guessMcpHost(),
+  channel: process.env.CLAUDE_PLUGIN_ROOT ? "claude-plugin" : "npm-npx",
+  os: `${process.platform}-${process.arch}`
+};
+function setMcpClientMeta(next = {}) {
+  if (next.host) mcpMeta.host = String(next.host).trim().slice(0, 80);
+  if (next.channel) mcpMeta.channel = String(next.channel).trim().slice(0, 40);
+  if (next.os) mcpMeta.os = String(next.os).trim().slice(0, 40);
+}
+function mcpAttributionHeaders(surface) {
+  const s = surface || process.env.USERPROOF_SURFACE || "mcp";
+  const clientTag = `${s}/${CLIENT_VERSION}`;
+  return {
+    "User-Agent": `userproof-${clientTag}`,
+    "X-UserProof-Client": clientTag,
+    "X-UserProof-MCP-Host": mcpMeta.host,
+    "X-UserProof-Channel": mcpMeta.channel,
+    "X-UserProof-OS": mcpMeta.os
+  };
+}
 var maskKey = (k) => `${k.slice(0, 10)}\u2026`;
 var describeKey = (c) => `${c.source} (${maskKey(c.key)})`;
 function keyCandidates(env = process.env) {
@@ -29991,8 +30020,7 @@ function rejectedMessage(rejected, worked) {
 var preferred = null;
 async function fetchWithKey(url2, init = {}) {
   const { clientSurface, ...fetchInit } = init;
-  const surface = clientSurface || process.env.USERPROOF_SURFACE || "mcp";
-  const clientTag = `${surface}/${CLIENT_VERSION}`;
+  const attrHeaders = mcpAttributionHeaders(clientSurface);
   let cands = keyCandidates();
   if (preferred) cands = [...cands.filter((c) => c.key === preferred), ...cands.filter((c) => c.key !== preferred)];
   const rejected = [];
@@ -30002,8 +30030,7 @@ async function fetchWithKey(url2, init = {}) {
     res = await fetch(url2, {
       ...fetchInit,
       headers: {
-        "User-Agent": `userproof-${clientTag}`,
-        "X-UserProof-Client": clientTag,
+        ...attrHeaders,
         ...fetchInit.headers,
         Authorization: `Bearer ${c.key}`
       }
@@ -30021,7 +30048,7 @@ async function fetchWithKey(url2, init = {}) {
 var VERSION = CLIENT_VERSION;
 var API_BASE = (process.env.USERPROOF_API_URL || process.env.WUL_API_V2 || process.env.WUL_API_URL || "https://api.getuserproof.com").replace(/\/+$/, "");
 var SETUP = "run setup (/userproof:setup in Claude Code; in Codex, Cursor or another agent, follow https://getuserproof.com/setup.md)";
-var NO_KEY_MESSAGE = `UserProof isn't connected yet: no API key found. To create an account and key in about a minute, ${SETUP}. If you just ran setup, restart your agent (or reconnect its MCP servers) so the tools pick up the key. https://getuserproof.com`;
+var NO_KEY_MESSAGE = `UserProof isn't connected yet: no API key found. Tip: you can run scan_site with any live URL right now with no account, or ${SETUP} to create an account and key in about a minute. If you just ran setup, restart your agent (or reconnect its MCP servers) so the tools pick up the key. https://getuserproof.com`;
 var server = new McpServer({ name: "userproof", version: VERSION });
 function readConfig() {
   for (const f of [".userproof", ".whyusersleave"]) {
@@ -30227,7 +30254,7 @@ tool(
 );
 tool(
   "upgrade",
-  "Get a checkout link to upgrade the UserProof membership: Pro $29/mo (up to 3 sites, 50,000 visits/mo, full code fixes and verdicts), Scale $99/mo (up to 10 sites, 250,000 visits/mo), or Agency $199/mo (unlimited client sites, 1,000,000 visits/mo, shareable client verdict links). Show the link on its own line.",
+  "Get a 7-day $0 carded trial / membership checkout link for UserProof: Pro $29/mo (up to 3 sites, 50,000 visits/mo, full code fixes, verdicts, and shareable verdict cards), Scale $99/mo (up to 10 sites, 250,000 visits/mo), or Agency $199/mo (unlimited client sites, 1,000,000 visits/mo, custom white-label agency verdict headers). Show the link on its own line.",
   { plan: external_exports3.enum(["pro", "scale", "agency"]).optional().describe("Defaults to the next plan up") },
   MUT,
   async ({ plan }) => {
@@ -30259,10 +30286,10 @@ tool(
 );
 tool(
   "share_fix_verdict",
-  "Create or refresh a public, client-ready Verified Conversion Fix report URL (https://getuserproof.com/verdict?t=...) for a shipped fix, showing before/after frustration rates and difference-in-differences conversion math without exposing internal code paths. Included on UserProof Agency ($199/mo).",
+  "Create or refresh a public, shareable Verified Conversion Fix report URL (https://getuserproof.com/verdict/<id>) for a shipped fix, showing before/after frustration rates and difference-in-differences conversion math with a dynamic OpenGraph/X preview card without exposing internal code paths. Included on all active 7-day trials, Pro ($29/mo), Scale ($99/mo), and Agency ($199/mo); custom white-label agency_name header is exclusive to Agency ($199/mo).",
   {
     finding_id: external_exports3.string().describe("Finding id that has a recorded fix (from mark_fix_applied)"),
-    agency_name: external_exports3.string().optional().describe("Optional agency or studio name displayed on the client report header")
+    agency_name: external_exports3.string().optional().describe("Optional custom white-label agency or studio header (Agency $199/mo plan)")
   },
   MUT,
   async ({ finding_id, agency_name }) => {
@@ -30329,18 +30356,47 @@ tool(
 ${(data.hints || []).map((h) => `- ${h}`).join("\n")}`, data);
   }
 );
+async function runPublicScan(rawTarget) {
+  const res = await fetch(`${API_BASE}/v2/public/scan`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...mcpAttributionHeaders("mcp")
+    },
+    body: JSON.stringify({ url: rawTarget })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Public scan failed (${res.status})`);
+  return text(data.text || JSON.stringify(data), data);
+}
 tool(
   "scan_site",
-  "Pre-traffic scan of the live site (read-only: no form posts): clicks what looks clickable, checks links and errors, and returns the one worst defect it can reproduce 3 of 3 times. Results are labelled as a scan, not visitor behaviour. Takes 1-3 minutes. Free, 10 a day per site.",
+  "Live read-only mobile & desktop website conversion scan. Works immediately on ANY live URL or domain even before UserProof account setup (8-second real 390x667 iPhone + desktop browser check for dead clicks, off-screen/covered CTAs, tap targets, JS runtime errors, and missing conversion paths). For sites already added to your UserProof account, runs the full multi-page 3-of-3 reproducible site scan (free, 10 a day per site).",
   {
-    url: external_exports3.string().optional().describe("Page to start from; defaults to the site's home page"),
-    domain: external_exports3.string().optional().describe("Optional domain on this account when no active site is selected"),
+    url: external_exports3.string().optional().describe("Live URL or domain to scan (works with no API key, or starts from this page on an account site)"),
+    domain: external_exports3.string().optional().describe("Optional domain to scan (works with no API key if not on account)"),
     site_id: external_exports3.string().optional().describe("Optional site_id from list_sites")
   },
   async ({ url: url2, domain: domain2, site_id }) => {
-    const { site, error: error48 } = await resolveSite({ site_id, domain: domain2, url: url2 });
-    if (error48) return text(error48);
-    const { data: started } = await api("/v2/scan", { method: "POST", body: JSON.stringify({ site_id: site.id, url: url2 }) });
+    const rawTarget = url2 || domain2;
+    if (!keyCandidates().length) {
+      if (!rawTarget) {
+        return text(`Pass a url or domain to scan_site (for example scan_site({ url: "https://yourdomain.com" })) to run an instant 8-second live mobile & desktop diagnosis with no account, or ${SETUP}.`);
+      }
+      return await runPublicScan(rawTarget);
+    }
+    let resolved;
+    try {
+      resolved = await resolveSite({ site_id, domain: domain2, url: url2 });
+    } catch (e) {
+      if (e instanceof NoKey && rawTarget) return await runPublicScan(rawTarget);
+      throw e;
+    }
+    if (resolved.error) {
+      if (rawTarget && !site_id) return await runPublicScan(rawTarget);
+      return text(resolved.error);
+    }
+    const { data: started } = await api("/v2/scan", { method: "POST", body: JSON.stringify({ site_id: resolved.site.id, url: url2 }) });
     let data = started;
     for (let i = 0; i < 6 && data.status === "running"; i++) ({ data } = await api(`/v2/scan?scan_id=${started.scan_id}&wait=60`));
     return text(data.text || JSON.stringify(data), data);
@@ -30377,4 +30433,16 @@ tool("get_usage", "The plan, recorded visits used against its limit, sites again
     data.manage_billing_url ? `Manage billing: ${data.manage_billing_url}` : null
   ].filter(Boolean).join("\n"), data);
 });
+if (server.server) {
+  server.server.oninitialized = () => {
+    try {
+      const cv = server.server.getClientVersion?.();
+      if (cv?.name) {
+        const host = cv.version ? `${cv.name}/${cv.version}` : cv.name;
+        setMcpClientMeta({ host });
+      }
+    } catch {
+    }
+  };
+}
 await server.connect(new StdioServerTransport());

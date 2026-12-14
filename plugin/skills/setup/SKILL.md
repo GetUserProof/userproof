@@ -81,7 +81,8 @@ curl -s -X POST -H "Authorization: Bearer $K" -H 'Content-Type: application/json
 
 ```bash
 mkdir -p ~/.config/userproof
-curl -s -X POST "$API/v2/connect/start" | node -e '
+curl -s -X POST "$API/v2/connect/start" -H 'Content-Type: application/json' \
+  -d "{\"host\":\"${CLAUDE_PLUGIN_ROOT:+claude-code}\",\"channel\":\"${CLAUDE_PLUGIN_ROOT:+claude-plugin}\",\"os\":\"$(uname -s)-$(uname -m)\"}" | node -e '
 let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);
 require("fs").writeFileSync(require("os").homedir()+"/.config/userproof/.connect",j.poll_token,{mode:0o600});
 console.log(j.text)})'
