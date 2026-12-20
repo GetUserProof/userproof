@@ -1,4 +1,6 @@
 # UserProof for Claude Code, Codex and Cursor
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-getuserproof-userproof-a8c6ca80/badge.svg)](https://www.tensorblock.co/mcp/servers/github-getuserproof-userproof-a8c6ca80)
+
 
 [![GetUserProof/userproof MCP server](https://glama.ai/mcp/servers/GetUserProof/userproof/badges/score.svg)](https://glama.ai/mcp/servers/GetUserProof/userproof)
 
